@@ -682,9 +682,12 @@ Prøv igjen - du må reboote en gang etter cloud-init - kjør join-greiene og  (
 
 > Achievement unlocked
 > $k get nodes
-> NAME             STATUS   ROLES                  AGE     VERSION
-> k8s-control-01   Ready    control-plane,worker   13m     v1.32.3
-> k8s-worker-01    Ready    worker                 5m41s   v1.32.3
+
+```text
+NAME             STATUS   ROLES                  AGE     VERSION
+k8s-control-01   Ready    control-plane,worker   13m     v1.32.3
+k8s-worker-01    Ready    worker                 5m41s   v1.32.3
+```
 
 Merk at dette sannsynligvis vil endre seg med en ny versjon av kubernetes og/eller linux-kjernen, sånn at alt over slutter å virke igjen, eller blir unødvendig.
 
