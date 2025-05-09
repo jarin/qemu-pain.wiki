@@ -387,7 +387,7 @@ qemu-system-x86_64 \
 
 Hvis du har mindre minne og færre kjerner kan du endre -m og -smp-parameterene tilsvarende. 
 Legg merke til ifname=tap0 og mac-addressen - disse må endres for hver node.
-I skriptet over blir noble.img kopiert over disken til control hver gang, du vil nok legge på den kommentaren på linja som gjør dette.
+I skriptet over blir noble.img kopiert over disken til control hver gang.
 
 Du trenger noen brukerrettigheter (logg ut og inn igjen etterpå, eller bruk `newgrp`, som nesten ingen nevner finnes):
 
@@ -606,7 +606,7 @@ schema.py[WARNING]: cloud-config failed schema validation! You may run 'su
 ```
 
 (Som vanlig trunkeres den viktige biten - men den sier `"sudo cloud-init schema --system" to check the details.`
-Det er også forholdsvis ubrukelig, for du får ikke logget inn uten at user-data virker, men du kan sjekke fila lokalt
+Det er også forholdsvis ubrukelig, for du får ikke logget inn uten at user-data virker og legger inn brukere, men du kan sjekke fila lokalt
 med `cloud-init schema -c worker/user-data`. Det kunne spart meg for mange timer hvis jeg hadde visst dette for noen
 dager siden!)
 
@@ -672,12 +672,13 @@ Dette legges til i cloud-init for både worker og control under `runcmd`:
     echo "Pin: version 6.8.0-55*" >> /etc/apt/preferences.d/99-kernel-pin
     echo "Pin-Priority: 1001" >> /etc/apt/preferences.d/99-kernel-pin
 ```
+Siden vi henter ned oppdaterte versjoner (`current`) av noble-imaget, så kan dette løse seg når som helst. Eller bli verre.
 
 Det ser for meg ut som en helt fjollete måte å provisjonere maskiner på, laget av en AI som har lest altfor mye regex i sine formative år
 (altså under treningen av modellen), men dette problemet overlater vi til de som arver denne riggen.
-Prøv igjen - du må reboote en gang etter cloud-init - kjør join-greiene og behold: (med `sudo k8s kubectl get nodes` på k8s-control)
+Prøv igjen - du må reboote en gang etter cloud-init - kjør join-greiene og  (**trompetfanfare**): (med `sudo k8s kubectl get nodes` på k8s-control)
 
-Siden vi henter ned oppdaterte versjoner (`current`) av noble-imaget, så kan dette løse seg når som helst. Eller bli verre.
+
 
 > Achievement unlocked
 > $k get nodes
@@ -700,9 +701,10 @@ Merk at dette sannsynligvis vil endre seg med en ny versjon av kubernetes og/ell
 
 Ingenting. Dette er en introduksjon til noen underliggende teknologier. En øvelse, remember? Ja, det *er* pensum.
 Har du *brukt* intervalltreningen din til noe kanskje? (Strava og praling gjelder ikke).
+
 Derimot - hvis du  har lest gjennom dette dokumentet helt hit så har du kanskje en idé om hva neste abstraksjonslag/løklag
  prøver å løse.  Dette løklaget heter [libvirt](https://www.libvirt.org/index.html),
-  og med libvirt kan vi lage et oppsett som er brukbart for noe.
+  og med libvirt kan vi lage et oppsett som faktisk kan være brukbart for noe.
 
 Neste gang går vi igjennom `libvirt`, og introduserer `terraform` , slik at vi kan skjule den underliggende 
  kompleksiteten med ny og bedre kompleksitet,
