@@ -637,7 +637,7 @@ sudo k8s join-cluster <token> --file custom-containerd-config.yaml
 ```
 
  Husk å få med hele greia - terminaler/tmux og konsoller kan trunkere vekk biter av tokenet.
- (`sudo k8s get-join-token k8s-worker-01 --worker > token` + `scp kubeadmin@10.0.2.100:token kubeadmin@10.0.2.200:/tmp/token` etterfulgt av `sudo k8s join-cluster $(cat /tmp/token) --file custom-containerd-config.yaml)
+ (`sudo k8s get-join-token k8s-worker-01 --worker > token` + `scp kubeadmin@10.0.2.100:token kubeadmin@10.0.2.200:/tmp/token` etterfulgt av `sudo k8s join-cluster $(cat /tmp/token) --file custom-containerd-config.yaml`)
 
 [5](#fotnote-5)
 Hurra?  Neida.
