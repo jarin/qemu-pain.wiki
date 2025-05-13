@@ -1,42 +1,46 @@
-# Innledning
 
+
+# Innledning
 
 For en tid tilbake siden begynte jeg å se litt på [postgres-operator](https://postgres-operator.readthedocs.io/en/latest/) - et verktøy for å provisjonere PostgreSQL-clustere på kubernetes.
 Mens jeg sullet med dette så ble det klart for meg at jeg egentlig aldri har kikket skikkelig inn under kubernetes-teppet vi stapper koden vår i. Vi merger koden vår inn i prod-branchen og lar pipeline-ompalompaene ordne resten.
- Noen ganger må vi ofre en yaml-fil til kubectl hvis Kubernetes (eller kunden) er gretten.
+ Noen ganger må vi ofre en yaml-fil til kubectl hvis Kubernetes slår seg vrang.
 
 Det var jo enklere før, var det ikke? For 20 år siden stappet mange av oss manuelt en war-fil ut på en bråkete server med FTP og håpet det beste (Ja, jeg ser på deg, altså meg selv, i speilet).
 
-
-Kort sagt er vel kubernetes en slags dukkefører som kjører koden vår i containere 
-inni en pod som er inni et namespace inni en node inni en vm inni en hypervisor inni en cloud. 
+Kort sagt er kubernetes en greie som kjører koden vår i containere inni en pod som er inni et namespace inni en node inni en vm inni en hypervisor inni en cloud. Det er jo egentlig en gorilla av en appserver? Jeg lo av folk som kastet bort flere megabyte med RAM på å kjøre war-filene sine på en appserver for 20 år siden.
 
 Så jeg spurte meg selv - "hva er det *egentlig* det her prøver å løse?". Så jeg bestemte meg for å grave litt - og dette er rotvekstene jeg har gravd frem fra kaninhullet til nå ([1](#fotnote-1))
 
-![Fritt etter T.Egner og Simpsons](https://github.com/user-attachments/assets/fa365bd9-ce26-4d2f-b591-99ca691849e4)
+![Fritt etter T.Egner og Simpsons](/2025_virtualisering_linux/images/tobias-i-tarnet-shouting-at-cloud.png)
 
-# Abstraksjonsløken
+Planen er å lage en serie på tre deler om dette:
 
-Dette er egentlig ikke en oppskrift, men en **øvelse**  i å sette opp alt fra "scratch".
-Og med *alt*, så mener jeg  `kubernetes`. Det som skjer etter det er jeg allerede noenlunde godt kjent med.
+* Første del er denne - en tur gjennom qemu-virtualisering,cloud-init, linux-kommandoer, nettverk og tilfeldige krumspring
+* Andre del blir om libvirt, terraform, og ansible - og nye velmenende men fremdeles noen side-quests.
+* Tredje del blir om å replisere omtrent det samme en skytjeneste, kanskje litt mer planlagt enn de to forrige delene.
 
-I tillegg får vi nok begge litt *hands-on* erfaring med linux-kommandoer.
-Det er lite av konfigurasjon og slikt som blir forklart her, hvis du trenger det foreslår jeg bruk av en LLM.
+## Abstraksjonsløken
+
+Dette er egentlig ikke en oppskrift, men en **øvelse**  i å sette opp alt fra bunnen av.
+Og med *alt*, så mener jeg  `kubernetes`, på to noder, i qemu. (Og med *bunnen* mener jeg Ubuntu 24.04 server)
+
+I tillegg får vi nok begge litt mer *hands-on* erfaring med linux-kommandoer.
+Det er lite av konfigurasjon og slikt som blir forklart her - du trenger stort sett ikke studere dette grundig,- men hvis du trenger det forklart foreslår jeg bruk av en LLM.
 Da vil du bli forklart med teskje enten du vil eller ei. Det kan tenkes jeg vil rante noe om dette på veien.
 
 I tillegg til en øvelse, så håper jeg at vi får til en slags reise gjennom en rekke **abstraksjoner**.
 [Det kan hende vi bare bygger skilpadder hele veien ned til bunnen](https://en.wikipedia.org/wiki/Turtles_all_the_way_down).
-Det blir nok noen blindgater på veien.
+Vi kommer nok til å snuble i noen skilpadder på veien.
 
-## "Lærer, er dette pensum, da?"
+### "Lærer, er dette pensum, da?"
 
-Hvis du egentlig bare vil surre litt med kubernetes og kontainere, så finnes det mye enklere alternativer. Bruk minikube, podman eller docker eller noe annet
-som akkurat har dukket opp.
+Hvis du egentlig bare vil surre litt med kubernetes og kontainere, så finnes det mye enklere alternativer. Bruk minikube, podman eller docker eller noe annet som akkurat har dukket opp som alle syns er mye bedre.
 
-## Nok mentale bilder
+### Nok mentale bilder
 
-Etter denne oppskriften har vi noe slikt som dette kjørende (strekfiguren er meg- en utvikler - som til daglig bare bryr seg om det som skjer inni podden.):
-![utviklerens kosekrok](https://github.com/user-attachments/assets/f49d7bdb-df8b-46f1-b271-3f0393d4de6f)
+Etter denne oppskriften har vi noe slikt som dette kjørende:
+![utviklerens kosekrok](/2025_virtualisering_linux/images/virtualiseringslag.png)  
 
 Innerst i virtualiseringsteknologier finner du en [hypervisor](https://en.wikipedia.org/wiki/Hypervisor).
 I likhet med diabetes så kommer den i to typer - type 1 og type 2 ([2](#fotnote-2)).
@@ -48,11 +52,11 @@ mens kontainersystemene kjører det du deployer i kontaineren som isolerte prose
 
 Ingen bryr seg egentlig om forskjellen - vi har abstrahert det bort, ikke sant?
 
-Se [her](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) hvis du vil gå dypt ned i dette kaninhullet.
+Se [her](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) hvis du vil gå dypt ned i dette container-kaninhullet.
 
-# Host/hardware serverinstallasjon
+## Host/hardware serverinstallasjon
   
-## Harddisken (sic)
+### Harddisken (sic)
 
 Akkurat i dag kjører jeg dette på en Ryzen 1800x (8 core) med 40GB Ram og noen disker. Det bør være tilstrekkelig til å kjøre noen virtuelle maskiner på.
 
@@ -121,13 +125,14 @@ $ netplan status
 Hvis nettverksoppsettet ser omtrent slik ut, så er det et bra utgangspunkt.
  Nettkortet ditt (her `eno1`) og subnettet hosten din er på (`10.0.0.0/24`) er det viktige her.
 
-# Virtualisering
+## Virtualisering
 
 qemu er et sett av emulatorer for ulike maskiner, vi bruker qemu-system-x86_64.
  Den kjøres enkelt med `qemu-system-x86_64 <parametere> disk.img` - der diskimaget er en linux disk.
  Utfordringen er egentlig ikke disk-imaget, men `<parametere>`. Det er noen hundre å velge fra.
+ Vi skal altså installere k8s på et par vm'er - det vil si at vi setter opp et k8s kontroll-plan, og en worker.
 
-# control plane
+### Kubernetes kontroll-plan vm
 
 Vi trenger å installere linux-servere på VM'ene også. Jeg har brukt [ubuntu](https://ubuntu.com/download/server), og ubuntus litt mer rufsete hippie-grandonkel [debian](https://www.debian.org/), i en evighet. 
 Ubuntu har støtte for [cloud-init](https://cloudinit.readthedocs.io/en/latest/).
@@ -135,21 +140,23 @@ Ubuntu har støtte for [cloud-init](https://cloudinit.readthedocs.io/en/latest/)
 Dette brukes til å autokonfigurere ubuntu-servere (som kan *provisjoneres* , som det heter på fint,
  selv om det ikke er et ord på norsk), ved å legge til noen filer til installasjonen:
 
-`user-data`, `meta-data`, og  `network-config`. `user-data` er selve konfigurasjonen, `meta-data` må du ha uansett, 
+`user-data`, `meta-data`, og  `network-config`. `user-data` er selve konfigurasjonen, `meta-data` må du ha uansett,
 fordi noen har bestemt det, og `network-config` trengs fordi vi vil styre nettverksadressene på guest-vm'en.
 
 > Hvis du bare skal gjøre ting én eller to ganger, så gjør det uten `cloud-init` -
 > det tar mye lengre tid å konfigurere cloud-init sånn du vil ha det enn å installere et par linux-servere manuelt.
 > Jeg prøver her å få en *reproduserbar* installasjon, og legger masse innsats i å automatisere noe jeg kanskje aldri trenger senere.
 >
-> Men hvis jeg trenger å reinstallere dette en dag, så vil tilfredsstillelsen av å kjøre en enkelt kommando istedenfor en
+> Hvis jeg trenger å reinstallere dette en dag, så vil tilfredsstillelsen av å kjøre en enkelt kommando istedenfor en
 > 10 minutters manuell installasjon oppveie for de altfor mange timene jeg brukte på å få dette til å virke.
 
-Installer cloud-localds:
+#### Installer cloud-localds
 
 ```bash
 sudo apt install cloud-image-utils whois
 ```
+
+#### kontroll-plan filer
 
 Lag disse filene - og plassér dem i `~/qemu/control`
 
@@ -213,7 +220,6 @@ runcmd:
 final_message: "Kubernetes control plane setup complete. Use 'kubectl get nodes' to verify."
 ```
 
-
 Du trenger forøvrig bare passordinnlogging hvis du skal logge inn på konsollet - men mens du tester cloud-init-delen så er det en grunnleggende god idé å ha den muligheten.
 >
 > Kommentaren øverst i userdata `#cloud-config` **må** være der! (Der slapp du 2 timer med feilsøking.)
@@ -225,21 +231,20 @@ Cloud-init holder selv orden på om de allerede har blitt kjørt, du kan gjenta 
 Alle versjonsnummer over kan og vil endre seg over tid. Sannsynligheten for at hele denne oppskriften da feiler konvergerer mot 1 over tid.
 Du kan sette passordet (altså `<kryptert passord>` i fila med `mkpasswd`):
 
-```
+```bash
 mkpasswd -m SHA-512 fisk
 $6$c8OlIGZsaW5rISBEdSBzw6UgYXQgZGV0IHZhciBiYXNlNjQh
 ```
 
-
 Så blir passordet `fisk`. (Lag ditt eget - jeg modifiserte sha'en, så fisk vil ikke virke)
-Du kan/må også kopiere din pubkey fra `~/.ssh/id_ed25519.pub` 
+Du kan/må også kopiere din pubkey fra `~/.ssh/id_ed25519.pub`.(Ikke bruk den jeg har lagt inn!)
 
 (kjør `ssh-keygen -t ed25519` for å lage den)
 
 I dette eksempelet installeres ubuntu altså på virtuelle servere, så vi kan lage et image som inneholder disse filene og legges på som parameter ved oppstart .
 
  Det finnes andre måter å tilgjengeliggjøre disse filene for ubuntuinstallasjonen - f.eks via en http-server. Lykke til - det er i teorien kjempelett (...) -
- men siden det tar en brøkdel av et sekund å lage imaget med `cloud-localds`, så gjøres det hver gang imaget fyres opp:
+ men siden det tar en brøkdel av et sekund å lage imaget med `cloud-localds`, og flerfoldige timer på å ikke få den http-serveren til å virke - så gjøres det i oppstartskriptet hver gang imaget fyres opp:
 
 ```bash
 (i ~/qemu)
@@ -248,19 +253,19 @@ cloud-localds --network-config=control/network-config control/seed-control.img c
 
 Denne lager **seed-control.img** som brukes ved oppstart av ...
 
-# QEMU
+## QEMU
 
 ```bash
 sudo apt install qemu-system-x86
 
 ```
 
-## Oppsett av virtuelle nettverk
+### Oppsett av virtuelle nettverk
 
 For at de ulike qemu-vm'ene skal kunne kommunisere med resten av verden og hverandre trenger vi å sette opp et eget subnett.
 Dessuten trenger vi et tap-interface (et fake nettverkskort) for hver vm. Og en bridge, og iptables-oppsett:
 
-### Bridge/nettverksoppsett
+#### Bridge/nettverksoppsett
 
 Her må du finne din variant av `eno1` og subnettoppsett.
 ```yaml
@@ -285,6 +290,7 @@ network:
 ```
 
 (Du kan fjerne /etc/netplan/50-cloud-init.yml, og sette `sudo chmod 600 /etc/netplan/01-netcfg.yaml`, hvis du vil)
+
 Du trenger tap-interfaces: /etc/systemd/system/tap-interfaces.service
 
 ```conf
@@ -362,7 +368,7 @@ Da skal `netplan status --all` vise noe sånt som dette:
                    tap2
 ```
 
-### k8s-control
+### k8s-control oppstart
 
 Ok, da er vi klar til å fyre opp en virtuell maskin. Dette var jo nesten like enkelt som `docker run`!
 
@@ -407,9 +413,9 @@ wget https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.i
 qemu-img resize ~/qemu/noble.img 30G
 ```
 
-Hvis du ikke resizer disken så går du tom for disk etter en liten stund.
+Hvis du ikke resizer disken så går du tom for disk etter et par sekunder.
 
-### Host network / iptables mojo
+#### Host network / iptables mojo
 
 Hvis du starter qemu nå med kommandoen over, så er det fremdeles ikke noe eksternt nett her. Det vil si, vm'ene kan nå hosten (10.0.0.34) og sitt eget subnett (10.0.2.0/24), men ikke noe mer.
 
@@ -470,7 +476,7 @@ Send din bestevenn-AI iptables-fila over, den kan forklare det i detalj.
 
 (Kort sagt: Vi har laget den lille doble pilen som det står `br0` ved på figuren)
 
-Nå skal alt være klart for å fyre opp kontrollplanet (k8s-control):
+Nå skal altså alt være klart for å fyre opp kontrollplanet (k8s-control):
 
 ```bash
 cd ~/qemu && sh qcontrol.sh
@@ -482,7 +488,6 @@ I mellomtiden kan du jo fortsette under med workernoden(i en ny terminal,selvsag
 Da spytter den ut `cloud-init: Kubernetes control plane setup complete. Use 'kubectl get nodes' to verify.`
 >
 >bruk `Ctrl-A x` for å avslutte qemu. Og når du har noe som virker så er det sikkert lurt å kommentere bort den `cp noble.img`-linja i oppstart-scriptet.
-
 > Hvis ting feiler, så kan du se på innholdet med [qemu-nbd](https://www.jamescoyle.net/how-to/1818-access-a-qcow2-virtual-disk-image-from-the-host)
 >
 
@@ -503,11 +508,11 @@ Hurra, du har allerede et kubernetescluster med én node!
 (Dette er nesten det samme du får med kommandoen `minikube start`, så nå kan du angre på at du ikke brukte det istedet.)
 
 > Bruk *ssh* for å komme inn på vm'en, qemu-konsollet vil sannsynligvis herje med din ellers positive innstilling.
-> Eller enda bedre - ta en titt på [mosh](https://mosh.org/). 
+> Eller enda bedre - ta en titt på [mosh](https://mosh.org/).
 > Da kan du sette opp clusteret selv om du venter på buss for tog i en tunnel mellom Drammen og Oslo.
 > Konsollene kan med fordel startes opp i egne [tmux-vinduer](https://github.com/tmux/tmux/wiki)
 
-# Worker
+## Worker
 
 Siden vi ikke finner opp en mye mer krøkkete og mye dårligere versjon av minikube på nytt([8](#fotnote-8)), så trenger vi en dedikert worker-node i tillegg,
 slik at vi har to k8s-noder kjørende:
@@ -519,7 +524,7 @@ slik at vi har to k8s-noder kjørende:
 ```bash
 #!/bin/bash
 cloud-localds --network-config=worker/network-config worker/seed-worker.img worker/user-data worker/meta-data
-# uncomment for a fresh restart, or comment if not
+# uncomment for a fresh restart, or comment if not 
 cp noble.img noble-worker.img 
 qemu-system-x86_64 \
   -nographic \
@@ -613,9 +618,9 @@ dager siden!)
 ## Join the cluster
 
 start ./qworker.sh (i egen ny terminal)
-Mens du har tastet inn (eller copypastet) dette, så er kubernetes-clusteret ditt kanskje operativt.
+Mens du har tastet inn (eller copypastet) dette, så er kontroll-planet ditt kanskje operativt.
 
-## på control
+### på control
 
 ```bash
 sudo k8s kubectl get nodes # se om ting er oppe og går
@@ -625,7 +630,7 @@ sudo k8s get-join-token k8s-worker-01 --worker
 Kopier tokenet du får. (Du kan sjekke det ut på https://jwt.io - ip-adressen til k8s-control skal ligge inni der
  et eller annet sted)
 
-## på worker
+### på worker
 
 ```bash
 sudo k8s join-cluster <token> --file custom-containerd-config.yaml
@@ -649,7 +654,7 @@ Apr 29 13:10:30 k8s-control-01 k8s.kube-proxy[2421]: exit status 2: ip6tables-re
 ```
 
 Flott.
-Dette skyldes visst en oppdatering(eller regresjon, avhengig av hvem du spør) av linuxkjernen i ubuntu 24.04, og nå begynner jeg å bli litt rastløs.
+Dette skyldes visst en oppdatering(eller regresjon, avhengig av hvem du spør) av linuxkjernen i ubuntu 24.04, og nå begynner jeg å bli litt rastløs. Hva gjør '--xor-mark'?? Vil ikke vite det.
 
 Jeg spør min lokale svanemerkede AI om hjelp til å pinne kjernen til en versjon som virker, siden
 jeg tilfeldigvis vet at det er det de kaller det i debian-land:
@@ -672,22 +677,21 @@ Dette legges til i cloud-init for både worker og control under `runcmd`:
     echo "Pin: version 6.8.0-55*" >> /etc/apt/preferences.d/99-kernel-pin
     echo "Pin-Priority: 1001" >> /etc/apt/preferences.d/99-kernel-pin
 ```
+
 Siden vi henter ned oppdaterte versjoner (`current`) av noble-imaget, så kan dette løse seg når som helst. Eller bli verre.
 
 Det ser for meg ut som en helt fjollete måte å provisjonere maskiner på, laget av en AI som har lest altfor mye regex i sine formative år
-(altså under treningen av modellen), men dette problemet overlater vi til de som arver denne riggen.
+(altså under treningen av modellen), men dette problemet overlater vi til de som arver denne riggen. Jeg lurer litt på om ikke `write_files` kunne blitt brukt her også, men jeg gidder ikke sjekke det.
+
 Prøv igjen - du må reboote en gang etter cloud-init - kjør join-greiene og  (**trompetfanfare**): (med `sudo k8s kubectl get nodes` på k8s-control)
 
 
 
 > Achievement unlocked
 > $k get nodes
-
-```text
-NAME             STATUS   ROLES                  AGE     VERSION
-k8s-control-01   Ready    control-plane,worker   13m     v1.32.3
-k8s-worker-01    Ready    worker                 5m41s   v1.32.3
-```
+> NAME             STATUS   ROLES                  AGE     VERSION
+> k8s-control-01   Ready    control-plane,worker   13m     v1.32.3
+> k8s-worker-01    Ready    worker                 5m41s   v1.32.3
 
 Merk at dette sannsynligvis vil endre seg med en ny versjon av kubernetes og/eller linux-kjernen, sånn at alt over slutter å virke igjen, eller blir unødvendig.
 
@@ -698,7 +702,8 @@ Merk at dette sannsynligvis vil endre seg med en ny versjon av kubernetes og/ell
 * Det er for mye manuell konfigurasjon (netplan, tap-interfaces, systemctl-greier osv.) her. Det blir bare litt for mye strikk og binders ([7](#fotnote-7)).
    Det beste er å ignorere alt dette og la en voksen håndtere det - vi må rett og slett **abstrahere** bort alt tjafset.
 * Ingenting av dette er repeterbart. [Alt bør kunne repeteres](https://www.youtube.com/watch?v=VVAkElIe7po).
-* cloud-init-opplegget her gjør altfor mye. Det blir mer oversiktlig hvis vi splitter opp konfigurasjonen i fornuftige biter.
+* En del av hackene over er merkelige. Cilium manuell installasjon? Starte/enable alle k8s komponentene på workeren? containerd-greier? Vet ikke helt hvorfor det måtte til her, men det måtte til minst en av gangene jeg prøvde.(Se forrige kulepunkt)
+* cloud-init-opplegget her gjør altfor mye. Det blir mer oversiktlig hvis vi splitter opp konfigurasjonen i fornuftige biter, men det er iallfall omtrent det eneste som kan gjenbrukes av dette.
 
 ## Så hva kan dette brukes til?
 
@@ -709,10 +714,8 @@ Derimot - hvis du  har lest gjennom dette dokumentet helt hit så har du kanskje
  prøver å løse.  Dette løklaget heter [libvirt](https://www.libvirt.org/index.html),
   og med libvirt kan vi lage et oppsett som faktisk kan være brukbart for noe.
 
-Neste gang går vi igjennom `libvirt`, og introduserer `terraform` , slik at vi kan skjule den underliggende 
- kompleksiteten med ny og bedre kompleksitet,
- samt `ansible`, så vi kan automatisere installasjonen av `terraform`, og andre ting for å forenkle
- installasjonen av `ansible` (Sånn går no dagan).
+Neste gang går vi igjennom `libvirt`, og introduserer `terraform`, slik at vi kan skjule den underliggende
+ kompleksiteten med ny og bedre kompleksitet, samt `ansible`, så vi kan automatisere installasjonen av `terraform`, og andre ting for å forenkle installasjonen av `ansible` (Sånn går no dagan).
 
  Kanskje vi til og med får deployet noe inn i k8s-clusteret vi setter opp?
  Jeg mistenker nå at postgres-operator vil bli fraværende en stund til.
@@ -720,7 +723,6 @@ Neste gang går vi igjennom `libvirt`, og introduserer `terraform` , slik at vi 
 Imidlertid håper jeg du har fått et krasjkurs i litt hands-on linux-konfigurasjon, cloud-init, qemu og litt nettverksoppsett - og ser
 kanskje starten på noen abstraksjoner, eller akutt behov for noen?
 
-> Ukens sitat
 >
 > Kartet er ikke terrenget
 >
@@ -732,7 +734,7 @@ Litt av [kartet finner du her:](https://github.com/jarin/qemu-pain)
 
 * Jeg installerer alltid  `zsh` + `z` [`oh-my-zsh`](https://ohmyz.sh/) ,`mosh`,`tmux` og [z-jump-around](https://github.com/rupa/z) på maskiner. (Og emacs, men det er for spesielt interesserte)
 * Ta en titt på kommandoene sysctl, systemctl, ss, ip, netplan, lvm-verktøyene (de heter alle noe med lv*), lsblk, blkid, iptables, nft. De er alle nyttige, og godt dokumentert.
-* htop, btop, atop , glance kan gi deg en mer fancy versjon av `top`. Eller kjør [hollywood](https://github.com/bcbcarl/docker-hollywood) hvis du vil ha noe pent å se på. 
+* htop, btop, atop , glance kan gi deg en mer fancy versjon av `top`. Eller kjør [hollywood](https://github.com/bcbcarl/docker-hollywood) hvis du vil ha noe pent å se på.
 * Med litt bruk av wireshark og tcpdump i tillegg så kan du virkelig få Mr.Robot-følelsen.
 
 #### fotnote 1
@@ -745,8 +747,7 @@ Kanskje vi tilogmed får sett noe på postgres-operator etterhvert...[↩](#innl
 
 #### fotnote 3
 
-Jeg tar med den manuelle cilium-installasjonen (Cilium er nettverkssystemet som brukes her i kubernetes), fordi en LLM mente dette var absolutt nødvendig da jeg kjørte
-det første gang. Andre gangen var det fullstendig unødvendig. [↩](#control-plane)
+Jeg tar med den manuelle cilium-installasjonen (Cilium er nettverkssystemet som brukes her i kubernetes) (inklusive ugyldige parametere), fordi en LLM mente dette var absolutt nødvendig da jeg kjørte det første gang. Andre gangen var det fullstendig unødvendig. [↩](#kontroll-plan-filer)
 
 #### fotnote 4
 
