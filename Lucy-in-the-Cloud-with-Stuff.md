@@ -860,38 +860,23 @@ blablabla ad infinitum
 
 ```
 ### Fire timer senere
-Kortversjon av lang historie: Den anbefalte ruten (Sette opp en floating ip i hetzner, og bruke ARP for ruting/failover etc., funker ikke i den skyen). I tillegg var load-balancing-greiene som jeg  trodde var lurt å slå på for noen sider siden (MetalLB fra canonical-opplegget), skikkelig dumt å slå på. Heldigvis prøvde jeg ut alt manuelt først før jeg begynte å surre med terraform.
-Vi drar in hccm med `helm` (Helm er en slags versjonert variant av `kubectl apply`)
+Kortversjon av lang historie: Den anbefalte ruten - som Claude anbefalte (Sette opp en floating ip i hetzner, og bruke ARP for ruting/failover etc., funker ikke i den skyen - som Claude lettere irritert, AI-splainet for meg etter fire timer, i detalj.). I tillegg var load-balancing-greiene som jeg  trodde var lurt å slå på for noen sider siden (MetalLB fra canonical-opplegget), skikkelig dumt å slå på. Heldigvis prøvde jeg ut alt manuelt først før jeg begynte å surre med terraform.
+
+Vi gir opp hele det greiene der og drar in hccm med `helm` (Helm er en slags versjonert variant av `kubectl apply`)
 ```
 helm repo add hcloud https://charts.hetzner.cloud
 helm repo update hcloud
 helm install hccm hcloud/hcloud-cloud-controller-manager -n kube-system
 
 ```
+todo: add hccm config, get shit working (lb/failover etc), add persistent storage, test node crashes
+
 
 ### Hva mangler nå?
+* monitorering
 * postgres-operator
 * internt docker registry (ny vm)
 * håndtering av ingress-trafikk
 * lastbalansering?
 * ci/cd rigg
 * et mindre knurvete (ja, det er et ord) konfigurasjonsspråk
-
-Men alt det der gidder vi ikke nå, så vi ser heller på en annen skyleverandør:
-## Upcloud
-Upcloud er en annen skyleverandør, og i forsøket på å gjøre dette "cloud-agnostisk", så sjekker vi hva som må endres for å hive det inn der:
-hetzner-spesifikke filer:
-```
-dns-setup.tf
-firewall.tf
-internal-fw.tf
-main.tf
-network.tf
-outputs.tf
-providers.tf
-ssh-keys.tf
-variables.tf
-```
-Det var jo irriterende mange, men det er kanskje et tegn på at det er lurt å plassere så mye som mulig av spesifikk konfigurasjon i ansible.
-
-
