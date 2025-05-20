@@ -24,6 +24,7 @@ Sashi er sannsynligvis en av mange maskiner (eller kjøleskap , eller overvåkni
 ![[https://www.nystedt.no/assets/h4xor.jpg]]
 (En morsom tidtrøyte er å sjekke ipadressene (i `/var/log/auth.log`) som prøver seg med ulike verktøy (finn ut selv) og se hva som er der. Jeg fant et kinesisk overvåkningskamera og et transportselskap i Iran.
 (Vær litt forsiktig med hvilke verktøy du bruker. Noe kan også være ulovlig)
+Hvis du syns dette er morsommere enn det jeg ellers skriver om, så kan du jo ta en titt på [honeynet](https://www.honeynet.org/)
 
 La oss eksponere port 6443 (kubernetes admin-porten) på en tjeneste og se hvor lang tid det tar før noen prøver seg:
 * Vi bruker letsencrypt for å få noen sertifikater for et domene, 
