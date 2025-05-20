@@ -1,4 +1,4 @@
->[note] Not done
+>[note] Not done yet
 
 ![Tobias i tårnet embracing cloud (etter T.Egner & Tove Jansson)](https://www.nystedt.no/assets/tobias-i-tarnet-embracing-cloud.jpg)
 
