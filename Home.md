@@ -40,7 +40,7 @@ Det er nok egentlig ikke pensum, og jeg er egentlig ikke en lærer. Hvis du hels
 ### Nok mentale bilder
 
 Etter denne oppskriften skal vi ha noe slikt som dette kjørende:
-![Utviklerens Kosekrok](https://www.nystedt.no/assets/virtualiseringslag.jpg)
+![Utviklerens Kosekrok](https://www.nystedt.no/assets/virtualiseringslag.png)
 
 Innerst i virtualiseringsteknologier finner du en [hypervisor](https://en.wikipedia.org/wiki/Hypervisor).
 I likhet med diabetes så kommer den i to typer - type 1 og type 2 ([2](#fotnote-2)).
