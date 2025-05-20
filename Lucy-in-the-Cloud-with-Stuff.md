@@ -536,7 +536,7 @@ Host worker2
 Nå slipper jeg iblant å bruke det aliaset jeg lagde for 5 minutter siden også.
 
 ## topologi
-![[skytopologi.excalidraw]]
+![[[skytopologi.excalidraw](https://www.nystedt.no/assets/skytopologi.jpg)]]
 (`lefse` er maskinen jeg jobber på)
 
 ## Clusterjoin
