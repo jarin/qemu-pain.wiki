@@ -796,7 +796,7 @@ Antonyms for **affinity** include repugnance, dislike, aversion, loathing, hate,
 ```
 ### LB L2 (Lag 2 lastbalansering)
 #### Hva f. er lag 2?
-Lag 2 er andre lag i OSI-modellen, som var en teoretisk modell på 7 lag som på tidlig nittitall skulle ta over den søplete blandingen av TCP og UDP og IP og ICMP og Ethernet-pakker og 
+Lag 2 er andre lag i OSI-modellen, som var en teoretisk modell på 7 lag som jeg lærte på tidlig nittitall skulle ta over den søplete blandingen av TCP og UDP og IP og ICMP og Ethernet-pakker og hvem vet hva med en perfekt inndelt 7-lags  modell som kom til å erstatte den skitne virkeligheten om et par år (helt sant). Så begynte noen å tjene penger på dette internett-greiene, og løpet var kjørt. (**Life hack**: vær skeptisk til alt det finnes 7 av, unntatt dverger i fantasybøker).
 
 Claude og jeg leser https://docs.cilium.io/en/stable/network/l2-announcements/#l2-announcement-policy ,  og prøver oss frem:
 * Definer en floating ip i hetzner, knytt den til `inky`
