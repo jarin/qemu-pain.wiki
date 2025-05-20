@@ -11,7 +11,7 @@ Kort sagt er kubernetes en greie som kjører koden vår i containere inni en pod
 
 Uansett - mens jeg holdt på med postgres-operator skjønte jeg raskt at jeg *egentlig* ikke vet hvordan alle disse virtualiseringsgreiene henger sammen - og jeg spurte meg selv - "hva er det *egentlig* det her prøver å løse?". Så jeg bestemte meg for å grave litt - og dette er rotvekstene jeg har gravd frem fra kaninhullet til nå ([1](#fotnote-1))
 
-(![Tobias i Tårnet Shouting at Cloude (After T.Egner/Simpsons)](https://www.nystedt.no/assets/tobias-i-tarnet-shouting-at-cloud.jpg))
+![Tobias i Tårnet Shouting At Claude](https://www.nystedt.no/assets/tobias-i-tarnet-shouting-at-cloud.jpg)
 
 Planen er å lage en serie på tre deler om dette:
 
