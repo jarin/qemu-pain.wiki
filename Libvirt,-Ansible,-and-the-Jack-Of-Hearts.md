@@ -8,7 +8,7 @@ Målet denne gangen er ganske klart:
 * Fordi det er deklarativt - Et Håp Om Gjenbruk (Det kunne vært navnet på de 3-4 siste Star-Wars-filmene. Mulig jeg bør varemerkeregistrere tittelen)
 
 Dette er forhåpentligvis sluttresultatet av denne **øvelsen**:
-![[libvirt-abstraksjon]]
+![[libvirt-abstraksjon](https://www.nystedt.no/assets/libvirt-abstraction.jpg)]
 Med andre ord - vi skal ikke forholde oss til *noe* på host-maskinen - bare **libvirt**.
 
 Men skal vi få til det, så må vi først forholde oss til host-maskinen (fra nå sier jeg **`kringle`** istedenfor host-maskinen):
