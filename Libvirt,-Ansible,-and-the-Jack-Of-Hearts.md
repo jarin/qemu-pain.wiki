@@ -1018,7 +1018,7 @@ Hello World%
 
 ### Et lite etterspill
 Hvis du faktisk ber om 500 replikas, så kan det ta litt tid før du får kontakt med clusteret ditt igjen[^9]. 
-![[Pasted image 20250506150453.png]]
+![[https://www.nystedt.no/assets/not-web-scale.jpg]]
 Jeg fikk faktisk aldri kontakt med clusteret med kubectl igjen, selv etter en restart. Maskinen min er visst ikke helt webscale allikevel.
 Etter noen timer kom jeg inn på konsollet: 
 ```
