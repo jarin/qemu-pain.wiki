@@ -305,7 +305,7 @@ kjør `sudo visudo` og legg til
 `brukernavn ALL=(ALL) NOPASSWD: ALL`
 
 Ansible er altså ikke i xml-hell, men holder til i en *yaml-dal*:
-[yaml-dal, en U-dal med fraktur.U-daler er kjennetegnet ved en ganske jevn avrundet dalbunn, med bratte fjellsider opp til et fjellplatå på begge sider. Slike daler er dannet ved at en utløper fra en isbre (en brearm) har seget over terrenget over svært lang tid. Stein og sand fryser fast under breen, og når breen beveger på seg, virker steinene som et grovt sandpapir som «pusser» dalen i fasong.](https://www.nystedt.no/assets/yaml-dal.jpg)
+[yaml-dal, en U-dal med fraktur.U-daler er kjennetegnet ved en ganske jevn avrundet dalbunn, med bratte fjellsider opp til et fjellplatå på begge sider. Slike daler er dannet ved at en utløper fra en isbre - en brearm - har seget over terrenget over svært lang tid. Stein og sand fryser fast under breen, og når breen beveger på seg, virker steinene som et grovt sandpapir som «pusser» dalen i fasong.](https://www.nystedt.no/assets/yaml-dal.jpg)
 `provision-host.yml`:
 ```- name: Configure KVM host for Terraform compatibility
   hosts: localhost
