@@ -1,6 +1,5 @@
 
-![Tobias i tårnet embracing cloud (etter T.Egner & Tove Jansson)]
-](https://www.nystedt.no/assets/yaml-dal.jpg)
+![Tobias i tårnet embracing cloud (etter T.Egner & Tove Jansson)](https://www.nystedt.no/assets/yaml-dal.jpg)
 
 I del 1 gikk vi rett på jernet, nesten - og så på hvordan qemu kan brukes . Del to handlet om libvirt, terraform og ansible, og hvordan alt henger sammen med alt, som Albert Einstein ikke sa. I dag skal vi ta en titt på et par skyløsninger, se hvordan vi kan hive inn k8s på et par-tre maskiner, og bygge opp litt infrastruktur her.
 
