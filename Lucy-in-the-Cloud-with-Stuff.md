@@ -640,7 +640,9 @@ runcmd:
 
 final_message: "I'm alive!"
 ```
-Hvis vi gjør det, så er det eneste forskjellige på node-templatefilene (hvis jeg fjerner jump-server dns-greia fra jumpserver-templatefilen, - hostnavn og ip, da blir terraformdelen nesten triviell. Dette er heller ikke et seriøst cluster, så vi gir nodene mer usaklige navn i samme slengen. Refaktorert: (github)
+Hvis vi gjør det, så er det eneste forskjellige på node-templatefilene (hvis jeg fjerner jump-server dns-greia fra jumpserver-templatefilen, - hostnavn og ip, da blir terraformdelen nesten triviell. Dette er heller ikke et seriøst cluster, så vi gir nodene mer usaklige navn i samme slengen. Vi ønsker inky, blinky og pinky velkommen (control/worker nodes) , samt clyde (jumpserver)
+
+Refaktorert: (github)
 ### Ansible omkalfatring
 Ansible, derimot - den kapper vi opp litt:
 ```
