@@ -3,43 +3,43 @@
 # Innledning
 
 For en tid tilbake siden begynte jeg å se litt på [postgres-operator](https://postgres-operator.readthedocs.io/en/latest/) - et verktøy for å provisjonere PostgreSQL-clustere på kubernetes.
-Mens jeg sullet med dette så ble det klart for meg at jeg egentlig aldri har kikket skikkelig inn under kubernetes-teppet vi stapper koden vår i. Vi merger koden vår inn i prod-branchen og lar pipeline-ompalompaene ordne resten.
- Noen ganger må vi ofre en yaml-fil til kubectl hvis Kubernetes slår seg vrang.
+Da blir man fort kjent med konsepter som StatefulSets, Persistent Volumes, og Storage Classes, Services og Endpoints, Nodes, Namespaces og Pods - konsepter som vi ikke ser i det hele tatt når vi graver oss ned i en eller annen kodesnutt som kaster en NullPointerException hver gang det blir sommertid og årstallet er i fibbonaccirekken. Stort sett - som utvikler - så merger vi koden vår inn i prod-branchen og lar pipeline-ompalompaene ordne resten.
 
 Det var jo enklere før, var det ikke? For 20 år siden stappet mange av oss manuelt en war-fil ut på en bråkete server med FTP og håpet det beste (Ja, jeg ser på deg, altså meg selv, i speilet).
 
-Kort sagt er kubernetes en greie som kjører koden vår i containere inni en pod som er inni et namespace inni en node inni en vm inni en hypervisor inni en cloud. Det er jo egentlig en gorilla av en appserver? Jeg lo av folk som kastet bort flere megabyte med RAM på å kjøre war-filene sine på en appserver for 20 år siden.
+Kort sagt er kubernetes en greie som kjører koden vår i containere inni en pod som er inni et namespace inni en node inni en vm inni en hypervisor inni en cloud?  Det er jo egentlig en gorilla av en appserver?  Vi humret jo lett av folk som kastet bort flere megabyte med RAM og 100k/y på subscriptions for å kjøre war-filene sine på en Enterprise Appserver™.
 
-Så jeg spurte meg selv - "hva er det *egentlig* det her prøver å løse?". Så jeg bestemte meg for å grave litt - og dette er rotvekstene jeg har gravd frem fra kaninhullet til nå ([1](#fotnote-1))
+Uansett - mens jeg holdt på med postgres-operator skjønte jeg raskt at jeg *egentlig* ikke vet hvordan alle disse virtualiseringsgreiene henger sammen - og jeg spurte meg selv - "hva er det *egentlig* det her prøver å løse?". Så jeg bestemte meg for å grave litt - og dette er rotvekstene jeg har gravd frem fra kaninhullet til nå ([1](#fotnote-1))
 
-![Fritt etter T.Egner og Simpsons](/2025_virtualisering_linux/images/tobias-i-tarnet-shouting-at-cloud.png)
+![Fritt etter T.Egner og Simpsons](/2025_virtualisering_linux/images/tobias-i-tarnet-shouting-at-cloud.jpg)
 
 Planen er å lage en serie på tre deler om dette:
 
-* Første del er denne - en tur gjennom qemu-virtualisering,cloud-init, linux-kommandoer, nettverk og tilfeldige krumspring
-* Andre del blir om libvirt, terraform, og ansible - og nye velmenende men fremdeles noen side-quests.
-* Tredje del blir om å replisere omtrent det samme en skytjeneste, kanskje litt mer planlagt enn de to forrige delene.
+* Første del er denne - en tur gjennom qemu-virtualisering,cloud-init, linux-kommandoer, nettverk og tilfeldige krumspring.
+* Andre del blir om libvirt, terraform, og ansible - og nye velmenende (kanskje tilogmed rettede) krumspring, men fremdeles krumpspring.
+* Tredje del blir om å replisere omtrent det samme på en skytjeneste, kanskje litt mer planlagt enn de to forrige delene. Det ville ikke overraske meg om det er krumspring her også, men nå er det alvor, så la oss da kalle det digresjoner.
 
 ## Abstraksjonsløken
 
 Dette er egentlig ikke en oppskrift, men en **øvelse**  i å sette opp alt fra bunnen av.
 Og med *alt*, så mener jeg  `kubernetes`, på to noder, i qemu. (Og med *bunnen* mener jeg Ubuntu 24.04 server)
 
-I tillegg får vi nok begge litt mer *hands-on* erfaring med linux-kommandoer.
+I tillegg får vi begge litt er *hands-on* erfaring med linux-kommandoer.
 Det er lite av konfigurasjon og slikt som blir forklart her - du trenger stort sett ikke studere dette grundig,- men hvis du trenger det forklart foreslår jeg bruk av en LLM.
-Da vil du bli forklart med teskje enten du vil eller ei. Det kan tenkes jeg vil rante noe om dette på veien.
+Da vil du bli forklart med teskje enten du vil eller ei. Men husk at en LLM er meget påståelig og kan sende deg ut på en ganske lang og lite fruktbar reise, der utfallet av reisen motsier starten. 
+Det kan tenkes jeg vil rante noe om dette på veien.
 
-I tillegg til en øvelse, så håper jeg at vi får til en slags reise gjennom en rekke **abstraksjoner**.
+Jeg håper vi også får til en slags reise gjennom noen **abstraksjoner**.
 [Det kan hende vi bare bygger skilpadder hele veien ned til bunnen](https://en.wikipedia.org/wiki/Turtles_all_the_way_down).
 Vi kommer nok til å snuble i noen skilpadder på veien.
 
 ### "Lærer, er dette pensum, da?"
 
-Hvis du egentlig bare vil surre litt med kubernetes og kontainere, så finnes det mye enklere alternativer. Bruk minikube, podman eller docker eller noe annet som akkurat har dukket opp som alle syns er mye bedre.
+Det er nok egentlig ikke pensum, og jeg er egentlig ikke en lærer. Hvis du helst bare vil surre litt rundt med kubernetes og kontainere, så finnes det mye enklere alternativer. Bruk minikube, podman eller docker eller noe annet som akkurat har dukket opp som alle syns er mye bedre. Hvis dette hadde vært ekte forskning så hadde paperet sannsynligvis hett "En studie i ..." eller "En eksplorativ ...", som betyr at man egentlig ikke aner hva man driver med eller forventer et fornuftig resultat.
 
 ### Nok mentale bilder
 
-Etter denne oppskriften har vi noe slikt som dette kjørende:
+Etter denne oppskriften skal vi ha noe slikt som dette kjørende:
 ![utviklerens kosekrok](/2025_virtualisering_linux/images/virtualiseringslag.png)  
 
 Innerst i virtualiseringsteknologier finner du en [hypervisor](https://en.wikipedia.org/wiki/Hypervisor).
@@ -58,13 +58,12 @@ Se [her](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) hvis
   
 ### Harddisken (sic)
 
-Akkurat i dag kjører jeg dette på en Ryzen 1800x (8 core) med 40GB Ram og noen disker. Det bør være tilstrekkelig til å kjøre noen virtuelle maskiner på.
+Akkurat i dag kjører jeg dette på en Ryzen 1800x (8 core) med 40GB Ram og noen disker. Det bør være tilstrekkelig til å kjøre en halv dusin virtuelle maskiner.
 
-Før du begynner må du slå på VT-x eller AM-V i BIOS/UEFI på maskinen.
-Da kan du få litt hardwarestøtte for virtualisering i qemu/kvm.
+Før du begynner bør du slå på VT-x eller AM-V i BIOS/UEFI på maskinen.
 
 Hvis du får hyggelige og positive meldinger som dette under når du kjører kommandoen
- så er det sannsynligvis bra. (Jeg har AMD, du må lete etter tilsvarende kommando for Intel)
+ så er alt sannsynligvis bra. (Jeg har AMD, du må lete etter tilsvarende kommando for Intel)
 
 ```bash
 sudo dmesg |grep -e kvm -e AMD-Vi
@@ -91,7 +90,7 @@ Jeg begynte med å reinstallere ubuntu-server 24.04 på en helt blank disk.
 Det klarer du selv uten veiledning. Bare pass på så du ikke sletter og installerer på feil disk når du holder på.
 Det har aldri skjedd før, og du har ikke lyst til å bli den første.
 
-Jeg valgte omtrent bare standard, uten docker (Docker legger til noen iptables-regler og slikt som
+Jeg valgte standardinstallajon, uten docker (Docker legger til noen iptables-regler og slikt som
 kan forkludre ting senere).
 
 ### Nettverk
@@ -128,27 +127,20 @@ Hvis nettverksoppsettet ser omtrent slik ut, så er det et bra utgangspunkt.
 ## Virtualisering
 
 qemu er et sett av emulatorer for ulike maskiner, vi bruker qemu-system-x86_64.
- Den kjøres enkelt med `qemu-system-x86_64 <parametere> disk.img` - der diskimaget er en linux disk.
+ Den startes enkelt med `qemu-system-x86_64 <parametere> disk.img` - der diskimaget er en linux disk.
  Utfordringen er egentlig ikke disk-imaget, men `<parametere>`. Det er noen hundre å velge fra.
  Vi skal altså installere k8s på et par vm'er - det vil si at vi setter opp et k8s kontroll-plan, og en worker.
 
 ### Kubernetes kontroll-plan vm
 
-Vi trenger å installere linux-servere på VM'ene også. Jeg har brukt [ubuntu](https://ubuntu.com/download/server), og ubuntus litt mer rufsete hippie-grandonkel [debian](https://www.debian.org/), i en evighet. 
+Vi trenger å installere linux-servere på VM'ene også. Jeg har brukt [ubuntu](https://ubuntu.com/download/server), og ubuntus litt mer rufsete hippie-grandonkel [debian](https://www.debian.org/), i en evighet, men mye av dette gjelder nok for andre linuxdistroer også. 
 Ubuntu har støtte for [cloud-init](https://cloudinit.readthedocs.io/en/latest/).
 
-Dette brukes til å autokonfigurere ubuntu-servere (som kan *provisjoneres* , som det heter på fint,
- selv om det ikke er et ord på norsk), ved å legge til noen filer til installasjonen:
+Dette brukes til å autokonfigurere ubuntu-servere (som så kan *provisjoneres* , som det heter på fint, selv om det ikke er et ord på norsk), ved å legge til noen filer til installasjonen:
 
-`user-data`, `meta-data`, og  `network-config`. `user-data` er selve konfigurasjonen, `meta-data` må du ha uansett,
-fordi noen har bestemt det, og `network-config` trengs fordi vi vil styre nettverksadressene på guest-vm'en.
+`user-data`, `meta-data`, og  `network-config`. `user-data` er selve konfigurasjonen, `meta-data` må du ha uansett, fordi noen har bestemt det, og `network-config` trengs fordi vi vil sette IP-adressene på de virtuelle maskinene.
 
-> Hvis du bare skal gjøre ting én eller to ganger, så gjør det uten `cloud-init` -
-> det tar mye lengre tid å konfigurere cloud-init sånn du vil ha det enn å installere et par linux-servere manuelt.
-> Jeg prøver her å få en *reproduserbar* installasjon, og legger masse innsats i å automatisere noe jeg kanskje aldri trenger senere.
->
-> Hvis jeg trenger å reinstallere dette en dag, så vil tilfredsstillelsen av å kjøre en enkelt kommando istedenfor en
-> 10 minutters manuell installasjon oppveie for de altfor mange timene jeg brukte på å få dette til å virke.
+Målet (som vi ikke kommer til å nå her) er å få til et *reproduserbart* miljø, og at så mye som mulig er *deklarativt*.
 
 #### Installer cloud-localds
 
@@ -196,8 +188,8 @@ users:
       - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGS+WwHkJNzWzeshuEqF7RASdlV0EMAhXst0DW7ox6mw
     lock_passwd: false
     passwd: $6$GFa3eTmgdiNxXrar$LjPHerStaarDetMyeFintMenDetErIkkeEtPassordKubeEeBW4sT5DdGjTkkzmHfTQT7EBjE0
-ssh_pwauth: true # sett til false i prod
-disable_root: false # sett til true i prod
+ssh_pwauth: true  
+disable_root: false  
 package_update: false
 package_upgrade: false
 package_reboot_if_required: true
@@ -226,7 +218,8 @@ Du trenger forøvrig bare passordinnlogging hvis du skal logge inn på konsollet
 
 [4](#fotnote-4)
 
-Her ser du altså user-data-filen - som inneholder kommandoer og konfigurasjon som skal kjøres og settes opp ved første oppstart.
+Her ser du altså user-data-filen - som inneholder kommandoer og konfigurasjon som skal kjøres og settes opp ved første oppstart. Mye av dette ser merkelig ut, men det er et resultat av møysommelig prøving, feiling, og hallusinering av perplexity.io/claude.
+
 Cloud-init holder selv orden på om de allerede har blitt kjørt, du kan gjenta prosessen med `cloud-init clean` og restarte maskinen.
 Alle versjonsnummer over kan og vil endre seg over tid. Sannsynligheten for at hele denne oppskriften da feiler konvergerer mot 1 over tid.
 Du kan sette passordet (altså `<kryptert passord>` i fila med `mkpasswd`):
@@ -262,12 +255,12 @@ sudo apt install qemu-system-x86
 
 ### Oppsett av virtuelle nettverk
 
-For at de ulike qemu-vm'ene skal kunne kommunisere med resten av verden og hverandre trenger vi å sette opp et eget subnett.
+For at de ulike qemu-vm'ene skal kunne kommunisere med resten av verden og hverandre  setter vi opp et eget subnett.
 Dessuten trenger vi et tap-interface (et fake nettverkskort) for hver vm. Og en bridge, og iptables-oppsett:
 
 #### Bridge/nettverksoppsett
 
-Her må du finne din variant av `eno1` og subnettoppsett.
+Her må du finne din variant av `eno1` og subnettoppsett. (Og nameservers, hvis du har din egen)
 ```yaml
 /etc/netplan/01-netcfg.yaml
 
@@ -282,7 +275,7 @@ network:
         - to: default
           via: 10.0.0.1
       nameservers:
-        addresses: [10.0.0.1,8.8.8.8]
+        addresses: [1.1.1.1,8.8.8.8]
   bridges:
     br0:
       addresses:
@@ -391,7 +384,7 @@ qemu-system-x86_64 \
 -drive file=control/seed-control.img,format=raw
 ```
 
-Hvis du har mindre minne og færre kjerner kan du endre -m og -smp-parameterene tilsvarende. 
+Hvis du har mindre minne og færre kjerner kan du endre -m og -smp-parameterene tilsvarende.
 Legg merke til ifname=tap0 og mac-addressen - disse må endres for hver node.
 I skriptet over blir noble.img kopiert over disken til control hver gang.
 
@@ -403,7 +396,7 @@ newgrp kvm
 ```
 
 Jeg skrev tidligere at qemu startes med et image - over er dette "noble-control.img", som blir kopiert fra "noble.img" (gjenbruk kommer senere)
-Dette er et QCow2-image som qemu kan lese med en bootbart linuximage som fyrer opp en installasjon ved oppstart.
+Dette er en QCow2-fil som qemu kan lese som inneholder et serverimage som fyrer opp en installasjon ved oppstart.
 
 Du trenger med andre ord et cloud-image (altså et QCow2-image, men med større markedsføringsbudsjett) for Ubuntu 24.04(Noble) :
 
@@ -413,7 +406,7 @@ wget https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.i
 qemu-img resize ~/qemu/noble.img 30G
 ```
 
-Hvis du ikke resizer disken så går du tom for disk etter et par sekunder.
+Hvis du ikke øker disken så går du tom for disk rett etter at du tror at det faktisk virket som det skulle.
 
 #### Host network / iptables mojo
 
@@ -514,7 +507,7 @@ Hurra, du har allerede et kubernetescluster med én node!
 
 ## Worker
 
-Siden vi ikke finner opp en mye mer krøkkete og mye dårligere versjon av minikube på nytt([8](#fotnote-8)), så trenger vi en dedikert worker-node i tillegg,
+Siden vi ikke finner opp en mye mer krøkkete og dårligere versjon av minikube på nytt([8](#fotnote-8)), så trenger vi en dedikert worker-node i tillegg,
 slik at vi har to k8s-noder kjørende:
 
 ## Filer
@@ -603,8 +596,8 @@ runcmd:
 final_message: "Kubernetes worker node setup complete."
 ```
 
-Det er faktisk mulig at de start/enable-kommandoene ikke er nødvendig. Finn ut selv da vel!
-user-data er ganske sensitiv på hva du skriver der. Hvis noe er feil får du en feilmelding som ser omtrent slik ut:
+Det er faktisk mulig at de start/enable-kommandoene ikke er nødvendige[5](#fotnote-5).  Claude ville ha dem der. Finn ut selv da vel!
+user-data er ganske sensitiv på hva du skriver. Hvis noe er feil får du en feilmelding som ser omtrent slik ut:
 
 ```log
 schema.py[WARNING]: cloud-config failed schema validation! You may run 'su
@@ -612,8 +605,7 @@ schema.py[WARNING]: cloud-config failed schema validation! You may run 'su
 
 (Som vanlig trunkeres den viktige biten - men den sier `"sudo cloud-init schema --system" to check the details.`
 Det er også forholdsvis ubrukelig, for du får ikke logget inn uten at user-data virker og legger inn brukere, men du kan sjekke fila lokalt
-med `cloud-init schema -c worker/user-data`. Det kunne spart meg for mange timer hvis jeg hadde visst dette for noen
-dager siden!)
+med `cloud-init schema -c worker/user-data`. Det kunne spart meg for mange timer hvis jeg hadde visst dette for noen dager siden!
 
 ## Join the cluster
 
@@ -639,7 +631,7 @@ sudo k8s join-cluster <token> --file custom-containerd-config.yaml
  Husk å få med hele greia - terminaler/tmux og konsoller kan trunkere vekk biter av tokenet.
  (`sudo k8s get-join-token k8s-worker-01 --worker > token` + `scp kubeadmin@10.0.2.100:token kubeadmin@10.0.2.200:/tmp/token` etterfulgt av `sudo k8s join-cluster $(cat /tmp/token) --file custom-containerd-config.yaml`)
 
-[5](#fotnote-5)
+ 
 Hurra?  Neida.
 
 ### Kernel bug blues in 'D minor'
@@ -681,7 +673,7 @@ Dette legges til i cloud-init for både worker og control under `runcmd`:
 Siden vi henter ned oppdaterte versjoner (`current`) av noble-imaget, så kan dette løse seg når som helst. Eller bli verre.
 
 Det ser for meg ut som en helt fjollete måte å provisjonere maskiner på, laget av en AI som har lest altfor mye regex i sine formative år
-(altså under treningen av modellen), men dette problemet overlater vi til de som arver denne riggen. Jeg lurer litt på om ikke `write_files` kunne blitt brukt her også, men jeg gidder ikke sjekke det.
+(altså under treningen av modellen), men dette problemet overlater vi til de som arver denne riggen. Jeg lurer litt på om ikke `write_files` kunne blitt brukt her også, men jeg gidder ikke sjekke det. Dessuten mistenker jeg at modellen ikke vet at `apt-mark hold` (for å pinne pakker til en bestemt versjon) er en greie.
 
 Prøv igjen - du må reboote en gang etter cloud-init - kjør join-greiene og  (**trompetfanfare**): (med `sudo k8s kubectl get nodes` på k8s-control)
 
@@ -705,22 +697,21 @@ Merk at dette sannsynligvis vil endre seg med en ny versjon av kubernetes og/ell
 * En del av hackene over er merkelige. Cilium manuell installasjon? Starte/enable alle k8s komponentene på workeren? containerd-greier? Vet ikke helt hvorfor det måtte til her, men det måtte til minst en av gangene jeg prøvde.(Se forrige kulepunkt)
 * cloud-init-opplegget her gjør altfor mye. Det blir mer oversiktlig hvis vi splitter opp konfigurasjonen i fornuftige biter, men det er iallfall omtrent det eneste som kan gjenbrukes av dette.
 
-## Så hva kan dette brukes til?
+## Konklusjon
 
-Ingenting. Dette er en introduksjon til noen underliggende teknologier. En øvelse, remember? Ja, det *er* pensum.
-Har du *brukt* intervalltreningen din til noe kanskje? (Strava og praling gjelder ikke).
+Hva kan dette brukes til?
 
-Derimot - hvis du  har lest gjennom dette dokumentet helt hit så har du kanskje en idé om hva neste abstraksjonslag/løklag
- prøver å løse.  Dette løklaget heter [libvirt](https://www.libvirt.org/index.html),
-  og med libvirt kan vi lage et oppsett som faktisk kan være brukbart for noe.
+Nesten ingenting. Dette er en introduksjon til noen underliggende teknologier. En øvelse, ikke sant?  Skal du ha noe seriøst brukbart (uten k8s), så kan du se på [Robin sin post](https://arktekk.no/blogs/2025_fire_and_forget_linux_p2). Hadde dette vært en forskingsartikkel så hadde det stått her: "Further research is needed" ([FRIN](https://en.wikipedia.org/wiki/Further_research_is_needed)).
 
-Neste gang går vi igjennom `libvirt`, og introduserer `terraform`, slik at vi kan skjule den underliggende
+Derimot - hvis du  har lest gjennom dette dokumentet helt hit så har du kanskje en idé om hva neste abstraksjonslag/løklag prøver å løse.  Dette laget heter [libvirt](https://www.libvirt.org/index.html), og med libvirt kan vi lage et oppsett som faktisk kan være brukbart for noe.
+
+Neste gang går vi altså igjennom `libvirt`, og introduserer `terraform`, slik at vi kan skjule den underliggende
  kompleksiteten med ny og bedre kompleksitet, samt `ansible`, så vi kan automatisere installasjonen av `terraform`, og andre ting for å forenkle installasjonen av `ansible` (Sånn går no dagan).
 
- Kanskje vi til og med får deployet noe inn i k8s-clusteret vi setter opp?
+ Kanskje vi til og med får stappet noe inn i k8s-clusteret vi setter opp?
  Jeg mistenker nå at postgres-operator vil bli fraværende en stund til.
 
-Imidlertid håper jeg du har fått et krasjkurs i litt hands-on linux-konfigurasjon, cloud-init, qemu og litt nettverksoppsett - og ser
+Imidlertid håper jeg du nå har fått et krasjkurs i litt hands-on linux-konfigurasjon, cloud-init, qemu og litt nettverksoppsett - og ser
 kanskje starten på noen abstraksjoner, eller akutt behov for noen?
 
 >
@@ -733,9 +724,9 @@ Litt av [kartet finner du her:](https://github.com/jarin/qemu-pain)
 ### Linux-tips
 
 * Jeg installerer alltid  `zsh` + `z` [`oh-my-zsh`](https://ohmyz.sh/) ,`mosh`,`tmux` og [z-jump-around](https://github.com/rupa/z) på maskiner. (Og emacs, men det er for spesielt interesserte)
-* Ta en titt på kommandoene sysctl, systemctl, ss, ip, netplan, lvm-verktøyene (de heter alle noe med lv*), lsblk, blkid, iptables, nft. De er alle nyttige, og godt dokumentert.
-* htop, btop, atop , glance kan gi deg en mer fancy versjon av `top`. Eller kjør [hollywood](https://github.com/bcbcarl/docker-hollywood) hvis du vil ha noe pent å se på.
-* Med litt bruk av wireshark og tcpdump i tillegg så kan du virkelig få Mr.Robot-følelsen.
+* Ta en titt på kommandoene sysctl, systemctl, ss, ip, netplan, lvm-verktøyene (de heter alle noe med lv*), lsblk, blkid, iptables, nft. De er alle nyttige, og godt dokumentert. En liten tur innom journalctl for feilsøking er også nyttig.
+* htop, btop, atop , glance kan gi deg en mer fancy versjon av `top`. Eller kjør [hollywood](https://github.com/bcbcarl/docker-hollywood) hvis du vil ha noe pent å se på isteden.
+* Med litt bruk av `tcpdump`+`wireshark` (eller `iptraf-ng`) i tillegg så kan du virkelig få Mr.Robot-følelsen (Nyttig for å sjekke om det kommer trafikk på f.eks `br0`).
 
 #### fotnote 1
 
@@ -770,10 +761,4 @@ Jeg tilbrakte en del av 90- og 00-tallet med en stor eske med strikk og binders 
 #### fotnote 8
 
 Vi gjør jo egentlig det da: https://minikube.sigs.k8s.io/docs/tutorials/multi_node/ [↩](#worker)
-
- 
-
- 
-
-
  
