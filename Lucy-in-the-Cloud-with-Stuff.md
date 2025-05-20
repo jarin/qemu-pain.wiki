@@ -21,7 +21,7 @@ Så etter ett minutt og fjorten sekunder begynner noen (sashi - eller nærmere b
 Sashi er sannsynligvis en av mange maskiner (eller kjøleskap , eller overvåkningskameraer) i et eller annet bot-net som tester hver eneste maskin på internett døgnet rundt.
 
 
-![[https://www.nystedt.no/assets/h4x0r.jpg]]
+![[https://www.nystedt.no/assets/h4xor.jpg]]
 (En morsom tidtrøyte er å sjekke ipadressene (i `/var/log/auth.log`) som prøver seg med ulike verktøy (finn ut selv) og se hva som er der. Jeg fant et kinesisk overvåkningskamera og et transportselskap i Iran.
 (Vær litt forsiktig med hvilke verktøy du bruker. Noe kan også være ulovlig)
 
